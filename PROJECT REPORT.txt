@@ -1,0 +1,852 @@
+PROJECT REPORT
+TITLE
+MINDGUARD: AI-POWERED MENTAL HEALTH SUPPORT SYSTEM
+Submitted in partial fulfillment of the requirement for the award of the degree of
+BACHELOR OF TECHNOLOGY
+IN
+COMPUTER SCIENCE & ENGINEERING - Specialization
+Submitted by
+MOHIT CHAMYAL                           2219102
+RAJA DIGVIJAY SINGH                     2219396
+SHUBHAM BISHT                           2219697
+Under the guidance of
+Mr. DEEPAK UPADHYAY
+ASSISTANT PROFESSOR
+Project Group No: 201
+Department of Computer Science and Engineering
+Graphic Era Hill University
+May, 2026
+
+ 
+
+
+CANDIDATE'S DECLARATION
+We hereby certify that the work presented in this project report entitled "MindGuard: AI-Powered Mental Health Support System" is an original record of our work carried out under the supervision of Mr. Deepak Upadhyay, Assistant Professor, Department of Computer Science and Engineering, Graphic Era Hill University, Dehradun.
+
+This report is submitted in partial fulfillment of the requirements for the award of the degree of Bachelor of Technology in Computer Science and Engineering - Specialization. To the best of our knowledge, the matter embodied in this report has not been submitted previously for any degree or diploma at any institution.
+
+All published and unpublished resources used in this work have been acknowledged in the references section.
+
+
+Mohit Chamyal                  2219102        Signature
+Raja Digvijay Singh            2219396        Signature
+Shubham Bisht                  2219697        Signature
+
+Date: ____________
+
+ 
+
+
+ACKNOWLEDGEMENT
+We express our sincere gratitude to our guide Mr. Deepak Upadhyay for his continuous support, technical mentorship, and valuable suggestions throughout this project. His guidance helped us transform an academic idea into a structured and implementable system.
+
+We are thankful to the faculty members of the Department of Computer Science and Engineering, Graphic Era Hill University, for providing an academic environment that encouraged practical learning, project discipline, and implementation-focused work.
+
+We also acknowledge the open-source communities and maintainers of the frameworks and libraries we used in this project — Next.js, React, Tailwind CSS, Express.js, FastAPI, Mongoose, MongoDB, LangChain, LangGraph, Hugging Face Transformers, PyTorch, MediaPipe, OpenCV, and the Groq, Google Generative AI and OpenAI Python clients — without which this development would not have been possible.
+
+Finally, we thank our friends and family for their motivation and encouragement during problem formulation, literature study, model selection, debugging, and report writing.
+
+Mohit Chamyal                  2219102
+Raja Digvijay Singh            2219396
+Shubham Bisht                  2219697
+
+ 
+
+
+ABSTRACT
+Mental health concerns affect a large and growing share of the global population, while access to timely support remains constrained by cost, stigma, limited professional availability and the episodic nature of conventional care. At the same time, scientific evidence indicates that physical activity contributes positively to emotional well-being, yet most digital health solutions still treat mental support and fitness guidance as separate services. This gap creates a practical need for a single workflow that can support users emotionally, understand their current state, and encourage safe physical activity.
+
+MindGuard is an academic web-based prototype that addresses this need by integrating four functional layers in one application: (1) a conversational mental-health assistant powered by Large Language Models with multi-provider fallback (Groq Llama-3.3-70B, Google Gemini 1.5 Pro and OpenAI), (2) a transformer-based text emotion classifier (the publicly available "j-hartmann/emotion-english-distilroberta-base" model fine-tuned for seven discrete emotion categories) combined with a rule-based crisis-keyword and pattern detector, (3) an offline exercise analysis pipeline using Google's MediaPipe Pose to count repetitions and estimate hold-times for push-ups, squats, plank, bicep curls and walking from uploaded video, and (4) a wellness dashboard backed by MongoDB that records mood logs, questionnaire submissions, exercise sessions and chat history.
+
+The system is implemented as three cooperating services: a Next.js 13 (App Router) frontend, an Express.js REST/WebSocket backend on port 5001 (auth, persistence, music therapy, doctor and admin workflows, and proxying to AI services), and a Python FastAPI agent on port 8000 that hosts a LangGraph state machine wrapping the LLM, the emotion analyzer and a mood-tracking memory layer. Persistence is provided by MongoDB Atlas (with a local-MongoDB fallback) and authentication uses JWT and bcrypt-hashed passwords. The report describes the verified design, implementation, observed behaviour and acknowledged limitations of the prototype rather than making clinical claims.
+
+ 
+
+
+CONTENTS
+Candidate's Declaration
+Acknowledgement
+Abstract
+Abbreviations
+Notations
+1  INTRODUCTION AND MOTIVATION
+1.1  Introduction
+1.2  Motivation
+1.3  Problem Definition
+1.4  Project Overview
+1.5  Verified Contributions of This Work
+1.6  Chapter Organization
+2  OBJECTIVES OR PROBLEM STATEMENT
+2.1  Formal Problem Statement
+2.2  Primary Objectives
+2.3  Scope
+2.4  Assumptions
+2.5  Use Cases and Actors
+2.6  Acceptance Criteria
+3  SOFTWARE AND HARDWARE REQUIREMENTS
+3.1  Software Requirements
+3.2  Hardware Requirements
+3.3  Dataset and Artifact Inventory
+3.4  System Requirement Specification (SRS)
+3.5  Component and Data Design
+3.6  Database Schema
+3.7  API / Route Specification
+4  PROJECT METHODOLOGY / DESIGN
+4.1  Development Methodology
+4.2  System Architecture
+4.3  Module Design
+4.4  Algorithms and Decision Logic
+4.5  Data Flow and API Structure
+4.6  Design Trade-offs
+5  IMPLEMENTATION AND RESULTS
+5.1  Implementation Snapshot
+5.2  Backend Implementation Details
+5.3  Frontend Implementation Details
+5.4  Operational Endpoint Behavior
+5.5  Prototype Results and Evaluation
+5.6  Functional Verification Matrix
+5.7  Observed Issues and Improvement Recommendations
+5.8  Discussion
+6  CONCLUSION AND FUTURE SCOPE
+6.1  Conclusion
+6.2  Limitations
+6.3  Future Scope
+6.4  Final Remark
+References
+List of Publications
+
+ 
+
+
+ABBREVIATIONS
+Abbreviation    Meaning
+AI              Artificial Intelligence
+API             Application Programming Interface
+CBT             Cognitive Behavioural Therapy
+CORS            Cross-Origin Resource Sharing
+CV              Computer Vision
+DB              Database
+FPS             Frames Per Second
+GEHU            Graphic Era Hill University
+JWT             JSON Web Token
+LLM             Large Language Model
+ML              Machine Learning
+NLP             Natural Language Processing
+ODM             Object Document Mapper (Mongoose)
+PWA             Progressive Web App
+RBAC            Role-Based Access Control
+REST            Representational State Transfer
+SRS             Software Requirements Specification
+TTS             Text-to-Speech
+UI              User Interface
+
+ 
+
+
+NOTATIONS
+Notation        Description
+E_t             Predicted emotion label produced by the text emotion classifier for input received at time t
+p_emotion       Confidence score (softmax probability) attached to E_t, in the range [0, 1]
+v               Valence score in the range [-1, +1] derived from the emotion label
+i_t             Intensity score in the range [0, 1] derived from emotion confidence and lexicon match
+k_i             Body landmark i returned by MediaPipe Pose (33 landmarks per frame)
+θ               Joint angle (degrees) computed from three landmarks for repetition counting
+r               Cumulative repetition counter for a counted exercise (push-up, squat, bicep curl)
+t_hold          Cumulative hold-time (seconds) for a duration-based exercise (plank, walking)
+H               Conversation history list passed to the LLM prompt
+S               LangGraph workflow state (TypedDict in agent/agent/workflow.py)
+τ_crisis        Boolean flag set when crisis keywords or patterns are matched in user input
+
+ 
+
+
+Chapter 1
+INTRODUCTION AND MOTIVATION
+
+1.1 Introduction
+MindGuard is a web-based prototype that combines a conversational mental-health assistant, text emotion analysis, video-based exercise analysis and wellness dashboards in a single application. The project is implemented as three cooperating services — a Next.js 13 frontend, an Express.js backend, and a Python FastAPI agent — and is intended as an academic engineering prototype rather than a clinical product. The implementation favours modularity, multi-provider LLM fallback, and conservative use of computer-vision libraries that run locally without GPU dependence.
+
+1.2 Motivation
+The motivation for the project arises from a practical service gap. Many users want a low-friction interface to talk through everyday thoughts, monitor mood and learn coping techniques, but conventional therapy is constrained by cost, scheduling and stigma. At the same time, regular physical activity is known to support emotional well-being, but most fitness apps and most chat-based wellness apps treat the two areas separately. MindGuard addresses this by giving the user a single application where conversation, mood tracking and supervised exercise feedback all live in the same interface.
+
+A second motivation is reliability of AI services. Single-provider chat systems can fail when an upstream LLM is rate-limited or unavailable, and computer-vision pipelines that require GPUs are impractical for student-grade hardware. The project therefore uses a provider-fallback design (Groq → Gemini → OpenAI → offline templated fallback) for chat, and uses MediaPipe Pose, which runs on CPU, for exercise analysis.
+
+1.3 Problem Definition
+The problem addressed in this project is the design and implementation of a single web platform that can: (a) accept user text and reply with a supportive, emotion-aware response while routing high-risk inputs to crisis resources; (b) classify the user's emotional state from text using a publicly available transformer model; (c) accept short uploaded exercise videos and return a repetition count or hold-time using pose estimation; and (d) persist conversational, questionnaire, exercise and game-log data so that users and (where assigned) clinicians can review trends. The challenge is operational as much as it is predictive: the system must function as a usable web application, not just a model demo.
+
+1.4 Project Overview
+MindGuard is organized into four functional layers:
+1. AI Chat Layer — a Python FastAPI service that wraps a LangGraph state machine; the graph performs safety check, emotional assessment, mood tracking, therapy recommendation, conditional escalation, clinical response generation, and gamification updates. The Express backend additionally hosts a simpler Groq-backed chat endpoint (/api/health-tracking/ai-chat) used by the in-app AI Assistant.
+2. Emotion Analysis Layer — a Hugging Face Transformers pipeline using the j-hartmann/emotion-english-distilroberta-base model (7 emotion classes) plus a rule-based lexicon and regex layer for crisis and disorder cues, implemented in agent/agent/emotion_analysis.py.
+3. Exercise Analysis Layer — standalone Python scripts under agent/exercise/standalone/ (Pushup_Standalone.py, Squats_Standalone.py, Plank_Standalone.py, BicepCurls_Standalone.py) invoked by the Express backend via child_process.spawn; each script uses MediaPipe Pose and OpenCV to extract landmarks, compute joint angles and count repetitions or measure hold-time on an uploaded video file.
+4. Dashboard, Persistence and Doctor/Admin Workflow Layer — the Express backend with Mongoose models (User, Doctor, Admin, HealthData, HealthReport, Appointment, Chat, ChatMessage, GameLog, MusicTherapySession, Memory, PatientRegistration, Questionnaire, UserInteraction, ExtraDetailsPatient) and a Next.js frontend with separate Patient, Doctor and Admin areas.
+
+1.5 Verified Contributions of This Work
+The following contributions are present in the repository and can be demonstrated:
+•  A working multi-provider LLM fallback chain (Groq → Gemini → OpenAI → offline keyword fallback) implemented in agent/agent/llm_factory.py and chosen at runtime by main.py.
+•  An emotion-aware LangGraph workflow with seven explicit nodes (safety_check, emotional_assessment, mood_tracking, therapy_recommendations, clinical_response, update_gamification_node, escalate) defined in agent/agent/workflow.py.
+•  An offline exercise analysis pipeline for four counted exercises (push-up, squat, bicep curl, plank) using MediaPipe Pose, including a small Express upload→spawn→parse-output integration in backend/routes/exercise.js.
+•  A complete authentication and role-based area separation: User, Doctor and Admin models with JWT tokens, bcrypt password hashing and protected routes.
+•  A patient dashboard with mood tracking, questionnaire-based health reports (HealthReport model), music therapy sessions, exercise tracking, gamification, AI assistant chat and a community page; a doctor dashboard with appointments, patient list, consultations and analytics; and an admin dashboard with users, therapists and AI analytics.
+
+1.6 Chapter Organization
+The remainder of this report is organized as follows. Chapter 2 states the formal problem and the primary objectives, scope and acceptance criteria. Chapter 3 lists software and hardware requirements, the database schema and the actual API surface. Chapter 4 describes the development methodology, layered architecture, individual module designs and algorithmic decisions taken in the code. Chapter 5 documents the implementation, the operational behaviour of the endpoints, the verification status of each functional objective, and the issues observed during testing. Chapter 6 closes with the conclusion, an honest list of limitations, and the future scope.
+
+ 
+
+
+Chapter 2
+OBJECTIVES OR PROBLEM STATEMENT
+
+2.1 Formal Problem Statement
+Given (a) free-form user text, (b) optional uploaded exercise video and (c) periodic structured questionnaire input, design and implement a unified web system that produces emotion-aware conversational support, returns repetition counts or hold-times for supported exercises, persists wellness events for longitudinal review, and routes high-risk inputs to documented crisis resources — all from a single browser-based application that does not require specialised hardware on the user's side.
+
+2.2 Primary Objectives
+
+2.2.1 Functional Objectives
+OBJ. ID    Objective
+FO-1       Provide a conversational mental-health assistant accessible from a web UI.
+FO-2       Detect an emotion category and confidence score for each user message.
+FO-3       Use the detected emotion (and any matched crisis pattern) to influence the assistant's reply tone and to optionally divert the response to a crisis-resources message.
+FO-4       Run pose estimation on an uploaded exercise video file using MediaPipe Pose.
+FO-5       Count repetitions for push-ups, squats and bicep curls; measure hold-time for plank; report duration for walking.
+FO-6       Persist user accounts, mood logs, questionnaire submissions, exercise results and chat history in MongoDB.
+FO-7       Provide separate dashboards for Patient, Doctor and Admin roles, including basic analytics views.
+FO-8       Apply crisis-aware response handling when crisis keywords or patterns are matched in user input.
+
+2.2.2 Non-Functional Objectives
+OBJ. ID    Objective
+NFO-1      Keep typical chat round-trip latency low enough for an interactive feel; degrade gracefully when an LLM provider is slow or rate-limited.
+NFO-2      Keep AI services, web API and storage as separate processes so each can be developed and replaced independently.
+NFO-3      Run the pose-estimation pipeline on commodity CPU hardware (no GPU required).
+NFO-4      Enforce role-based access (User / Doctor / Admin) with JWT and bcrypt-hashed passwords.
+NFO-5      Keep the UI usable by non-technical users without specialised training.
+
+2.3 Scope
+In scope:
+•  Browser-based access via a Next.js 13 application (desktop and mobile breakpoints; PWA wrapper enabled).
+•  Text-only conversation and text-only emotion classification.
+•  Offline analysis of pre-recorded exercise video files uploaded through the browser.
+•  Mood logs, questionnaire submissions, exercise sessions, music-therapy sessions, gamification logs and chat conversations stored in MongoDB.
+•  Authentication and role separation for User, Doctor and Admin.
+
+Out of scope:
+•  Clinical diagnosis, prescription, or any form of medical decision making.
+•  Live (real-time, browser-streamed) pose estimation in production. Exercise analysis is offline on uploaded files.
+•  Real video tele-consultation with doctors. The system stores Google Meet/meeting metadata via meetingService, but the actual call is handled by the third-party meeting provider.
+•  Mobile native apps (the project does not ship an Android/iOS native package; the Next.js PWA is the mobile experience).
+•  HIPAA/GDPR-compliant clinical deployment.
+
+2.4 Assumptions
+•  The user has a modern browser with JavaScript enabled and is on a network that can reach the backend on port 5001 and (when used) the FastAPI agent on port 8000.
+•  At least one of GROQ_API_KEY, GOOGLE_API_KEY or OPENAI_API_KEY is configured in the environment; otherwise the agent falls back to a templated keyword response.
+•  MongoDB Atlas is reachable, or a local mongod is available on localhost:27017 as a fallback (server.js automatically retries against the local instance).
+•  Exercise videos are filmed from a side angle with the subject's full body visible and reasonable lighting; MediaPipe accuracy degrades when these assumptions are violated.
+•  Python 3.10–3.12 is installed on the host running the agent and the exercise scripts. mediapipe==0.10.13 is pinned for Python 3.12 compatibility.
+
+2.5 Use Cases and Actors
+Use Case                              Actor              Expected Result
+Sign up / log in                      User / Doctor /    JWT token issued; user is redirected to the role-appropriate dashboard.
+                                      Admin
+Start a support conversation          User               A chat session is created; the assistant replies with an emotion-aware message via Groq (default).
+Submit emotionally heavy text         User               Crisis keywords/patterns are matched; the assistant either tones the reply or returns the crisis-resources block.
+Submit health questionnaire           User               A HealthReport document is created and an emotion summary is generated.
+Upload exercise video                 User               The video is saved under backend/uploads/exercises/<type>/, the matching standalone Python script is spawned, and a duration / count plus a derived wellness score is returned.
+View wellness dashboard               User               Mood, sleep, activity and exercise data from MongoDB are rendered as charts.
+Manage patient list                   Doctor             Doctor sees patients linked to them and their reports/appointments.
+Manage doctors and users              Admin              Admin can list, verify and update doctors and users.
+Play wellness mini-game               User               A GameLog record is created with type, duration and score.
+
+2.6 Acceptance Criteria
+The prototype is considered acceptable when:
+•  AC-1: A new user can sign up, log in and reach the patient dashboard with a valid JWT in localStorage.
+•  AC-2: A chat message sent from the AI Assistant page returns a non-empty reply within a reasonable interactive time on the development network.
+•  AC-3: A pre-recorded push-up, squat, bicep-curl, plank or walking video uploaded through the exercise tracking page produces a numeric count or duration and a wellness score.
+•  AC-4: A submitted questionnaire creates a HealthReport document in MongoDB and the dashboard reflects the new entry.
+•  AC-5: A message containing a crisis keyword (e.g. "I want to die") triggers the escalation branch and the response includes the crisis-resources block (988, 741741, 911).
+•  AC-6: Doctor and Admin pages are not reachable by a logged-in patient account, and patient pages are not reachable by an unauthenticated request.
+
+ 
+
+
+Chapter 3
+SOFTWARE AND HARDWARE REQUIREMENTS
+
+3.1 Software Requirements
+
+3.1.1 Frontend (frontend/package.json)
+Package / Tool        Version (as pinned in package.json)    Role
+Next.js               ^13.5.8                                React framework with App Router; serves UI and renders pages.
+React                 ^18.3.1                                Component runtime.
+TypeScript            5.2.2                                  Static typing for components and services.
+Tailwind CSS          3.3.3                                  Utility-first styling for all pages.
+Radix UI              various ^1.x / ^2.x                    Accessible primitives (dialog, dropdown, tabs, tooltip, etc.).
+shadcn/ui style       (components.json present)              Component composition pattern.
+Framer Motion         ^11.0.8                                Page and element animations.
+Recharts              ^2.15.1                                Charts for dashboards.
+Chart.js +            ^4.4.8 / ^5.3.0                        Additional chart rendering on a few admin views.
+react-chartjs-2
+react-hook-form +     ^7.53.0 / ^3.23.8                      Form handling and validation.
+zod
+lucide-react          ^0.446.0                               Icon set.
+next-pwa              ^5.6.0                                 Service-worker / PWA wrapper.
+axios                 ^1.8.1                                 HTTP client used by service modules.
+date-fns              ^3.6.0                                 Date utilities.
+
+3.1.2 Backend (backend/package.json)
+Package               Version    Role
+Express.js            ^4.21.2    HTTP/REST framework on port 5001.
+mongoose              ^7.8.6     MongoDB ODM and schema layer.
+bcryptjs              ^2.4.3     Password hashing on User and Doctor pre-save hooks.
+jsonwebtoken          ^9.0.2     JWT signing and verification.
+express-session       ^1.18.1    Session middleware (used alongside JWT for some flows).
+cors                  ^2.8.5     CORS configuration restricted to localhost:3000/3001.
+multer                ^1.4.5-lts MIME-checked file upload (PDFs for reports, videos for exercises).
+ws                    ^8.18.1    WebSocket server (chat and voice agent).
+@google/generative-ai ^0.24.0    Gemini access from Node (used by geminiHealthAnalyzer).
+groq-sdk              ^0.37.0    Groq client for the in-app AI Assistant chat (services/groqChat.js).
+googleapis            ^170.1.0   Google Meet / OAuth helper used by meetingService.
+@google-cloud/speech  ^6.7.1     Speech-to-text used by the optional voice agent.
+@google-cloud/        ^4.2.0     Text-to-speech for the optional voice agent.
+text-to-speech
+pdfkit / pdf-parse    ^0.17 / ^1.1.1 Report generation and PDF parsing.
+
+3.1.3 Python Agent (agent/requirements.txt and root requirements.txt)
+Package               Version (>=) Role
+fastapi               0.109.0      Async API server hosting the agent (uvicorn entry).
+uvicorn               0.27.0       ASGI runner for FastAPI.
+pydantic              2.6.0        Request/response models in main.py.
+langchain             0.1.0        Prompt templates and chain composition.
+langchain-core        0.1.0        Base LangChain types (BaseChatModel, ChatPromptTemplate, etc.).
+langchain-openai      0.0.2        ChatOpenAI client (also used to talk to Groq via OpenAI-compatible base URL).
+langchain-community   0.0.10       Community integrations.
+langgraph             0.0.20       StateGraph used to build the 7-node mental-health workflow.
+google-generativeai   0.3.0        Gemini client used inside agent/agent/gemini_integration.py.
+transformers          4.35.0       Hugging Face pipeline for the emotion classifier.
+torch                 2.0.0        Backend for the Transformers pipeline.
+faiss-cpu             1.7.4        Vector store for the conversational memory layer.
+nltk                  3.8.0        Light text utilities used by the emotion analyzer fallback.
+mediapipe             ==0.10.13    Pose estimation (pinned for Python 3.12 compatibility).
+opencv-python         4.8.0        Frame I/O, resizing and angle drawing.
+flask, flask-cors     3.0 / 4.0    Used by a few standalone helpers (PDF analyzer, plank API test).
+PyPDF2, Pillow        3.0 / 10.0   PDF text extraction utilities used by the Python helpers (the active PDF analysis path on the backend uses Node's pdf-parse + Gemini in services/pdfAnalysisService.js).
+matplotlib            3.7.0        Plot generation for the emotion report.
+pandas, scikit-learn  2.0 / 1.3    Data handling and small post-processing utilities.
+
+3.1.4 External Services
+•  Groq Cloud — primary conversational LLM (model: llama-3.3-70b-versatile).
+•  Google Generative AI / Gemini — secondary LLM (gemini-1.5-pro) and analyzer in geminiHealthAnalyzer.js.
+•  OpenAI (optional) — tertiary LLM if the OPENAI_API_KEY is configured.
+•  MongoDB Atlas (with local-MongoDB fallback baked into server.js).
+•  Hugging Face Hub — model download for j-hartmann/emotion-english-distilroberta-base on first run.
+•  Google Cloud Speech / TTS (optional) and Google Meet (optional) for the voice and meeting features.
+
+3.2 Hardware Requirements
+Resource    Minimum                                       Recommended
+CPU         Quad-core x86_64                              6–8 cores
+RAM         8 GB                                          16 GB or more
+Storage     10 GB free                                    30 GB or more (for cached HF model + node_modules)
+GPU         Not required (MediaPipe and the Distil       Optional CUDA GPU only if the user wants to switch
+            RoBERTa emotion model both run on CPU)        the LLM stack to a self-hosted model
+Camera      720p webcam (only needed if the user wants    1080p webcam, stable lighting, side-on framing
+            to record an exercise clip on the device)
+Audio       Basic speaker / mic (only for the optional   Headset (recommended for voice agent latency)
+            voice agent)
+OS          Windows 10/11, macOS 12+, or recent Ubuntu LTS
+
+3.3 Dataset and Artifact Inventory
+Artifact                                          Source                              Purpose in this project
+j-hartmann/emotion-english-distilroberta-base     Hugging Face Hub (Apache-2.0)       7-class text emotion classification (anger, disgust, fear, joy, neutral, sadness, surprise) used by EmotionAnalyzer.
+MediaPipe Pose model bundle                       Bundled with mediapipe==0.10.13     33 body landmarks per frame for the four exercise scripts.
+Crisis keyword and pattern lexicon                Hand-authored, embedded in           Rule-based safety layer in safety_check and emotion_analysis.py.
+                                                   agent/agent/workflow.py and
+                                                   emotion_analysis.py
+Hand-authored emotion lexicon (joy, sadness,      agent/agent/emotion_analysis.py     Lexicon-based fallback emotion detection when the transformer model is unavailable.
+anxiety, hopelessness, grief, …)
+HealthReport seed schema and sample responses     agent/agent/sample_responses.json   Default response set used while testing the questionnaire flow.
+Music-therapy track catalogue                     backend/services/musicTherapyService.js + youtubeScraper.js   34 curated YouTube tracks pre-warmed at server start.
+
+No private patient dataset was used. No clinical labels were collected. Test videos used for the exercise pipeline are short clips recorded by the team and are not redistributed with the report.
+
+3.4 System Requirement Specification (SRS)
+MindGuard is a multi-tier web application with three deployable units:
+•  Presentation tier — Next.js 13 (App Router), TypeScript, Tailwind CSS, Radix UI, Recharts/Chart.js, Framer Motion. Wrapped as a PWA via next-pwa.
+•  API tier (web) — Express.js on port 5001 with CORS allow-list (localhost:3000/3001), express-session, JWT middleware, multer uploads (10 MB for PDFs, 100 MB for exercise videos), and a WebSocket server initialised on the same port.
+•  AI tier (Python) — FastAPI on port 8000 wrapping a LangGraph state machine; Hugging Face Transformers pipeline for emotion classification; standalone OpenCV + MediaPipe scripts invoked via child_process.spawn from the Express tier.
+•  Storage tier — MongoDB (Atlas in production, local mongod as fallback) accessed via Mongoose.
+
+3.4.1 Functional Requirement List
+FR ID    Requirement
+FR-01    The system shall accept user text and return an AI-generated supportive reply.
+FR-02    The system shall classify each user message into one of seven emotion categories with a confidence score.
+FR-03    The agent shall route LLM calls through a configured fallback chain (Groq → Gemini → OpenAI → offline keyword response) when the primary provider is unavailable.
+FR-04    The system shall analyse uploaded exercise videos with MediaPipe Pose.
+FR-05    The system shall count repetitions for push-ups, squats and bicep curls and measure hold-time for plank and walking.
+FR-06    The system shall store user profiles, mood entries, questionnaire reports, exercise sessions, music-therapy sessions, game logs and chat messages in MongoDB.
+FR-07    The system shall present role-specific dashboards: Patient, Doctor and Admin.
+FR-08    The system shall protect API routes with JWT authentication and bcrypt-hashed passwords.
+FR-09    The system shall apply crisis-sensitive handling (rule-based keyword and regex matching) and return documented crisis resources when triggered.
+FR-10    The system shall generate a downloadable health report (PDF) summarising mood, sleep, activity and emotion data when requested.
+
+3.4.2 Non-Functional Requirements
+NFR ID    Requirement
+NFR-01    The application shall remain interactive under normal single-user load on the development network.
+NFR-02    The architecture shall remain modular: AI agent, web backend and frontend are separately deployable.
+NFR-03    The application shall support secure transport (HTTPS in deployment) and bcrypt password storage.
+NFR-04    The frontend shall be usable by non-technical users without training.
+NFR-05    The exercise pipeline shall run on commodity CPU hardware (no GPU required).
+NFR-06    The frontend shall remain portable across modern Chromium, Firefox and WebKit browsers.
+NFR-07    The agent shall fail safe: if no LLM provider is available, the chat shall return a templated response rather than crash.
+
+3.5 Component and Data Design
+The system has the following components, each implemented as a separate file or directory in the repository.
+
+Component                                       Implementation location
+Frontend pages (Patient, Doctor, Admin)         frontend/app/{patient,doctor,admin}/**
+Patient AI Assistant                            frontend/app/patient/ai-assistant/page.tsx + components/patient/ai-chat.tsx
+Side / top navigation                            frontend/components/patient/{side-nav,top-nav}.tsx
+Express server entry                             backend/server.js
+Auth (JWT + bcrypt)                              backend/server.js (signup/login), backend/routes/auth.js, backend/routes/doctorAuth.js, backend/routes/adminAuth.js
+Health-tracking and AI chat REST routes          backend/routes/healthTracking.js (POST /api/health-tracking/ai-chat, etc.)
+Exercise upload + spawn routes                   backend/routes/exercise.js
+Music therapy                                    backend/routes/musicTherapy.js, backend/services/musicTherapyService.js
+Voice agent (optional)                           backend/routes/voice.js, backend/services/voiceAgent.js
+Doctor/Admin features                            backend/routes/{doctors,doctorAuth,adminAuth,adminDoctors,appointments,consultations,patientDetails,patientRegistrations,extraDetailsPatients}.js
+WebSocket service                                backend/services/websocketService.js
+FastAPI agent entry                              agent/main.py
+LangGraph workflow                               agent/agent/workflow.py
+LLM factory (provider routing)                   agent/agent/llm_factory.py
+Emotion analyzer                                 agent/agent/emotion_analysis.py
+Mood tracking and memory                         agent/agent/mood_tracking.py, agent/agent/memory.py
+Therapeutic modalities (CBT, music, breathing)   agent/agent/therapeutic_modalities.py, agent/agent/therapy/*
+Gamification                                     agent/agent/engagement/gamification.py
+Standalone exercise scripts                      agent/exercise/standalone/{Pushup,Squats,Plank,BicepCurls}_Standalone.py + mp_utils.py + src/ThreadedCamera.py
+
+3.6 Database Schema
+All models live under backend/models/ and use Mongoose.
+
+Collection (Mongoose model)    Key fields                                                                Purpose
+User                           username, email, password (bcrypt), isPatient, isDoctor, isAdmin,         Authentication, role flags, in-app subscription metadata, doctor-booking sub-documents.
+                               status, subscription{plan,status,…}, bookings[]
+Doctor                         fullName, email, password, phoneNumber, licenseNumber, specialization,    Verified doctor accounts; documents linked from uploads/.
+                               yearsOfExperience, hospital, address{}, documents{}, isVerified, status
+Admin                          (admin credentials and role flags)                                         Admin authentication.
+HealthData                     user (ObjectId), healthreports{mood, anxiety, sleep, energy,              Lightweight aggregate of latest questionnaire numbers used by the patient dashboard.
+                               concentration, socialInteraction, optimism}
+HealthReport                   userId, questionnaireData{14 fields}, voiceAssessment, raw_responses,     Full questionnaire submission with emotion summary, longitudinal mood/sleep/activity
+                               emotionReport{summary, disorder_indicators}, progressData{moodData,       arrays, indexes on (userId, timestamp) and emotion-summary fields.
+                               sleepData, activityData}, timestamp
+Appointment                    doctorId, doctorName, doctorSpecialty, patientId, patientName,            Booking system between User and Doctor with status workflow.
+                               patientEmail, patientAge, patientGender, medicalHistory, …
+Chat / ChatMessage             conversationId, sender{id, model, name}, content, attachments[], readBy[] Doctor↔patient secure chat threads.
+GameLog                        userId, gameType (notes|puzzle|breathing|other), duration, completionStatus, score, metadata Engagement / wellness mini-game logs (one entry per session).
+MusicTherapySession            (session metadata for music therapy)                                       Stored music-therapy listening sessions.
+Memory                         (long-term memories captured for the user)                                Persistent user memory used by the assistant context.
+PatientRegistration            (registration form fields)                                                 Doctor-side flow for registering a new patient. 
+Questionnaire                  (versioned questionnaire content)                                          Source-of-truth for active questionnaire questions.
+UserInteraction                (event-style interaction log)                                              Generic interaction telemetry written by analyticsService.
+ExtraDetailsPatient            (additional clinical fields)                                               Optional patient detail document attached by doctors.
+
+3.7 API / Route Specification
+The Express server registers the routes below in server.js. (The FastAPI agent additionally exposes /chat, /health-tracking, /health-history/{user_id} and /health on port 8000.)
+
+Route prefix                              Source file                       Representative endpoints
+/api/auth                                 routes/auth.js + server.js        POST /signup, POST /login (JWT + bcrypt).
+/api/auth/doctor                          routes/doctorAuth.js              Doctor signup/login flow.
+/api/auth/admin                           routes/adminAuth.js               Admin login.
+/api/user                                 routes/user.js                    User profile, subscription helpers.
+/api/health-tracking                      routes/healthTracking.js          POST /ai-chat (Groq-backed in-app chat), POST / (questionnaire submit), GET /:userId, GET /history/:userId, GET /report/view/:reportId, POST /chat, POST /chat/:userId, POST /test-upload, POST /pdf-analysis.
+/api/questionnaire                        routes/api/questionnaire.js       Questionnaire CRUD.
+/api/health-reports                       routes/healthReport.js            Stored HealthReport access and report generation.
+/api/exercise                             routes/exercise.js                GET /healthcheck, POST /upload, POST /plank, POST /pushup, POST /squats, POST /bicepcurls, POST /walking.
+/api/music-therapy                        routes/musicTherapy.js            Music-therapy catalogue and session endpoints.
+/api/analytics                            routes/analytics.js               Aggregated analytics for admin/doctor views.
+/api/chat                                 routes/chat.js                    Doctor↔patient chat (WebSocket-paired).
+/api/memories                             routes/memories.js                Long-term memory CRUD.
+/api/game-logs                            routes/gameLog.js                 Mini-game session logging.
+/api/doctors                              routes/doctors.js                 Doctor directory.
+/api/appointments                         routes/appointments.js            Appointment CRUD with WebSocket notifications.
+/api/patient-details                      routes/patientDetails.js          Doctor-side patient details.
+/api/patient-registrations                routes/patientRegistrations.js    Doctor-side new-patient registration.
+/api/extra-details-patients               routes/extraDetailsPatients.js    Optional clinical detail documents.
+/api/consultations                        routes/consultations.js           Consultation records.
+/api/user-interactions                    routes/userInteraction.js         Interaction telemetry.
+/api/admin/doctors                        routes/adminDoctors.js            Admin-only doctor management.
+/api/test, /api/debug, /api/health        routes/test-api.js, debug.js,     Health checks and debugging helpers.
+                                          server.js (/api/health)
+/voice                                    routes/voice.js + ws server       Optional voice agent endpoints + WebSocket upgrade.
+
+ 
+
+
+Chapter 4
+PROJECT METHODOLOGY / DESIGN
+
+4.1 Development Methodology
+The project followed an iterative, prototype-driven approach with three short cycles. The first cycle delivered authentication, basic Patient pages and the Groq-backed AI chat endpoint. The second cycle added the LangGraph agent (FastAPI), the HealthReport questionnaire flow, the four MediaPipe exercise scripts and the corresponding Express upload endpoints. The third cycle added the Doctor and Admin dashboards, music therapy, the gamification and game-log layer, and visual refinements (Tailwind + Radix + Framer Motion). Each cycle ended with a manual smoke test against the integrated stack (Next.js + Express + FastAPI + MongoDB) running on a single development machine.
+
+The team used Git for version control, npm for the JavaScript packages and pip for the Python packages (a single root requirements.txt mirrors agent/requirements.txt for convenience). No CI was configured; tests were executed manually at the end of each cycle.
+
+4.2 System Architecture
+The architecture has five logical layers; their physical mapping in the repository is:
+
+Layer                                      Process and port (dev)             Source
+1. Presentation (frontend)                  Next.js dev server, port 3000      frontend/
+2. Web API (Express)                        Node.js, port 5001                 backend/
+3. AI agent (FastAPI + LangGraph)           Python uvicorn, port 8000          agent/main.py
+4. Data storage (MongoDB)                   MongoDB Atlas / local mongod       (external)
+5. Auxiliary AI subprocesses (CV scripts)   Spawned per request from Express   agent/exercise/standalone/
+
+4.2.1 Layer-by-layer description
+
+1. Presentation Layer (Frontend)
+Implementation:
+•  Framework: Next.js 13 with the App Router (frontend/app/).
+•  Styling: Tailwind CSS 3 + Radix UI primitives (components.json) + Framer Motion animations.
+•  PWA: next-pwa wraps the app and registers a service worker.
+•  Major routes:
+   - /landing (marketing), /login, /signup, /doctor-login, /doctor-signup, /admin-login.
+   - /patient/{dashboard, ai-assistant, health-tracking, report-upload, music-therapy, exercise-tracking, community, consultations, history, secure-chat, submit-to-doctor, Gamification}.
+   - /doctor/{dashboard, appointments, patients, consultations, analytics, messages, settings}.
+   - /admin/{dashboard, users, therapists, ai-analytics, settings}.
+•  Charts: Recharts (most patient/admin charts) and Chart.js (a few admin views).
+
+2. Web API Layer (Express)
+Implementation: backend/server.js + 23 route files in backend/routes/ + 11 service files in backend/services/.
+Responsibilities:
+•  Authentication and role separation (User, Doctor, Admin) with JWT and bcrypt.
+•  CRUD for all 15 Mongoose models.
+•  File uploads via multer (10 MB PDF for reports, 100 MB video for exercises).
+•  WebSocket server for the doctor↔patient chat and the voice agent.
+•  Direct LLM calls to Groq (services/groqChat.js) for the in-app AI Assistant chat endpoint.
+•  Direct Gemini calls (services/geminiHealthAnalyzer.js) for questionnaire analysis.
+•  Spawning the Python exercise scripts via child_process.
+
+3. AI Processing Layer (FastAPI Agent)
+Implementation: agent/main.py creates the FastAPI app and exposes:
+•  POST /chat — wraps a per-user MentalHealthChat instance which builds a LangGraph workflow.
+•  POST /health-tracking — accepts a structured questionnaire and returns insights, progress and recommendations.
+•  GET  /health-history/{user_id} — returns a placeholder historical structure.
+•  GET  /health — health check including which providers are available.
+
+The LangGraph workflow (agent/agent/workflow.py) has the following nodes and edges:
+
+   safety_check
+        ↓
+   emotional_assessment
+        ↓
+   mood_tracking
+        ↓
+   therapy_recommendations
+        ↓ (conditional: needs_escalation?)
+        ├── continue → clinical_response → update_gamification_node → END
+        └── escalate → escalate_with_resources → END
+
+a) safety_check
+   Lower-cases the input and matches it against the crisis keyword set:
+   {"suicide", "kill myself", "end it all", "want to die", "can't go on",
+    "better off dead", "no reason to live", "no point in living"}
+   Sets needs_escalation = True if any keyword is found.
+
+b) emotional_assessment
+   Calls EmotionAnalyzer.analyze(input). The analyzer first tries the
+   Hugging Face pipeline with model "j-hartmann/emotion-english-distilroberta-base"
+   (7 classes: anger, disgust, fear, joy, neutral, sadness, surprise) and, on
+   failure, falls back to a hand-authored lexicon and regex layer covering
+   richer pseudo-classes (anxiety, hopelessness, grief, dread, …) plus a
+   "crisis" pattern set used to elevate needs_escalation independent of the
+   keyword check.
+
+c) mood_tracking
+   Adds a MoodEntry to the user's mood history (mood_tracker) and asks the
+   tracker for any new insights to surface.
+
+d) therapy_recommendations
+   Picks recommendations from TherapeuticModalities (CBT prompt, music
+   therapy playlist category, breathing exercise, meditation type) given the
+   detected emotion and intensity.
+
+e) Conditional split
+   If needs_escalation is True the graph jumps to escalate_with_resources.
+   Otherwise it proceeds to clinical_response.
+
+f) clinical_response
+   Builds a system prompt with: emotional state, recent conversation summary
+   from FAISS-backed memory, formatted recommendations and formatted insights,
+   then invokes the configured ChatModel (Groq Llama-3.3-70B by default) via
+   LangChain. The reply is saved to memory with metadata.
+
+g) update_gamification_node
+   Records the interaction in GamificationSystem and appends streak / level /
+   achievement notes to the response when applicable.
+
+h) escalate_with_resources
+   Returns a fixed crisis-resources message that includes the US National
+   Suicide Prevention Lifeline (988), the Crisis Text Line (text HOME to
+   741741) and Emergency Services (911), plus an emotion-tailored intro.
+
+4. Data Storage Layer
+MongoDB accessed through Mongoose. All collections are listed in §3.6. The
+backend/server.js connection helper first tries the Atlas URI from .env, and
+on failure falls back to mongodb://localhost:27017/mindguard, then attaches
+disconnection-and-retry handlers so the process keeps running even when the
+DB is briefly unreachable.
+
+5. Auxiliary AI Subprocesses
+The Express backend does not itself perform pose estimation. When the user
+uploads an exercise video, /api/exercise/<type> saves the file under
+backend/uploads/exercises/<type>/, then spawns the matching Python script
+under agent/exercise/standalone/ with the --video <path> argument (and --show
+where supported). The script processes the video on CPU using MediaPipe Pose
+and OpenCV and prints "Total <type> count: N" or "Total <type> duration: X
+seconds" to stdout. The Express handler scrapes that output with regular
+expressions and returns a JSON response with the count or duration plus a
+derived wellness score.
+
+4.3 Module Design
+This section describes the responsibilities of each major module.
+
+4.3.1 Frontend modules (selected)
+•  components/patient/side-nav.tsx, top-nav.tsx — primary patient navigation; sticky top bar (h-16) and collapsible side bar.
+•  components/patient/ai-chat.tsx — chat surface used inside the AI Assistant page; auto-growing textarea, voice input via webkitSpeechRecognition, voice output via window.speechSynthesis, Markdown-aware bubble formatting, suggested-question chips and a "New chat" reset.
+•  components/patient/{mood-tracker,health-questionnaire,recommendations,health-insights,progress-charts,wellness-reminders,crisis-resources,support-groups}.tsx — patient dashboard widgets.
+•  components/analytics/analytics-dashboard.tsx and app/admin/components/dashboard/* — admin analytics widgets.
+•  app/patient/exercise-tracking/page.tsx — exercise upload UI; posts video to /api/exercise/<type>.
+•  app/patient/music-therapy/page.tsx and components/patient/ai-music-recommendations.tsx — music-therapy view backed by /api/music-therapy.
+
+4.3.2 Backend modules (selected)
+•  services/groqChat.js — Groq SDK client, system prompt and getChatResponse() used by /api/health-tracking/ai-chat.
+•  services/chatMemoryService.js — short conversational memory used by the in-app chat.
+•  services/geminiHealthAnalyzer.js — uses Google Generative AI to turn a structured questionnaire into insights and recommendations.
+•  services/musicTherapyService.js + services/youtubeScraper.js — pre-warms a list of 34 YouTube tracks at server start; serves a curated catalogue.
+•  services/voiceAgent.js + routes/voice.js — optional STT/TTS pipeline using Google Cloud APIs.
+•  services/websocketService.js — initialises a WebSocket server attached to the same HTTP server for chat and appointment updates.
+•  services/meetingService.js — generates Google Meet links for tele-consultations.
+•  services/pdfAnalysisService.js — wraps the Python PDF questionnaire analyzer.
+
+4.3.3 Agent modules
+•  agent/main.py — FastAPI app, MentalHealthChat per-user wrapper, provider auto-selection and fallback (priority: OpenAI → Groq → Gemini, configurable via env keys), and the placeholder /health-tracking and /health-history endpoints.
+•  agent/agent/workflow.py — LangGraph state machine (described in §4.2).
+•  agent/agent/llm_factory.py — single point of LLM creation; supports OpenAI, Groq (via OpenAI-compatible base URL), Gemini (via ChatGemini wrapper), or SimpleFallbackLLM in offline mode.
+•  agent/agent/emotion_analysis.py — transformer + lexicon + regex emotion analyzer with seven primary classes plus the richer pseudo-class layer.
+•  agent/agent/mood_tracking.py — MoodTracker keeps an in-memory + on-disk JSON history per user.
+•  agent/agent/memory.py — MemoryManager uses LangChain conversation memory with FAISS embeddings (with a SimpleOfflineEmbeddings fallback).
+•  agent/agent/therapeutic_modalities.py + therapy/*.py — CBT prompts, music therapy categories, breathing patterns, meditation types.
+•  agent/agent/engagement/gamification.py — streaks, levels and achievements driven by interaction events.
+•  agent/exercise/standalone/Pushup_Standalone.py, Squats_Standalone.py, Plank_Standalone.py, BicepCurls_Standalone.py — each one defines a class that loads the video, sends frames through MediaPipe Pose, computes joint angles and increments a counter or a timer.
+•  agent/exercise/standalone/mp_utils.py — pose-detector creation, landmark extraction and drawing helpers; degrades gracefully if MediaPipe failed to load on the machine.
+•  backend/services/pdfAnalysisService.js — active PDF analysis path; uses Node's pdf-parse to extract text from the uploaded PDF and Gemini (gemini-2.5-flash) to extract structured questionnaire fields. Mounted at POST /api/health-tracking/pdf-analysis.
+
+4.4 Algorithms and Decision Logic
+The following decisions are visible directly in the source.
+
+4.4.1 LLM provider selection (agent/main.py + agent/agent/llm_factory.py)
+1.  At MentalHealthChat construction, environment variables are checked in this order: OPENAI_API_KEY → GROQ_API_KEY → GOOGLE_API_KEY. The first match becomes the primary provider.
+2.  The remaining configured keys are recorded as backup providers.
+3.  If the primary provider's instantiation throws, the backup providers are tried in order. If all fail, OFFLINE_MODE is set and SimpleFallbackLLM is used (templated keyword response).
+4.  At response generation time, if the primary provider raises, the same fallback list is walked again.
+
+4.4.2 Crisis detection (agent/agent/workflow.py:safety_check + emotion_analysis.py:_initialize_emotion_patterns)
+•  Layer A — keyword set (safety_check): a small whitelist of explicit suicidal phrases.
+•  Layer B — regex patterns ("crisis" group in emotion_analysis.py) catching phrases such as "want|thinking about|planning to (die|end it|kill myself|suicide|take my life)", "(don't|can't) (see a point|want to live|go on)", "(better off|would be better) without me".
+•  Layer C — emotion-confidence rule: if the predicted emotion is in {"hopelessness", "crisis"} AND confidence > 0.7, the message is also treated as a crisis.
+•  If any layer fires, the response is replaced by the crisis-resources message and the rest of the graph is skipped.
+
+4.4.3 Repetition counting (exercise scripts)
+For the counted exercises, the script computes the relevant joint angle (elbow for push-ups and bicep curls, knee+hip for squats, hip-shoulder-ankle alignment for plank/walking) from MediaPipe landmarks, then increments r each time the angle crosses a "down" threshold and then a "up" threshold (state-machine logic). For plank/walking the script accumulates t_hold while the alignment angle stays within an acceptable band.
+
+4.4.4 Wellness score (backend/routes/exercise.js)
+After parsing the script's stdout, the Express handler maps duration / count to a wellness score on [0, 100]:
+•  plank:        score = min(100, duration_seconds × 10)
+•  push-up:      score = min(100, count × 20)
+•  squat:        score = min(100, count × 15)
+•  bicep curl:   score = min(100, count × 12)
+•  walking:      score = min(100, duration_seconds / 5)
+A "treasure" reward flag is set when count ≥ 2 (counted exercises) or duration ≥ 5 s (duration-based exercises).
+
+4.4.5 Provider routing for the in-app chat
+The Patient AI Assistant (frontend/components/patient/ai-chat.tsx) does NOT call the FastAPI /chat endpoint. It calls the Express endpoint POST /api/health-tracking/ai-chat (services/groqChat.js), which sends a system prompt and the conversation history directly to Groq Cloud (llama-3.3-70b-versatile by default). The full LangGraph workflow described in §4.2 is exposed for clients that hit FastAPI directly, e.g. the report and emotion-analysis pipelines, and for future migration.
+
+4.5 Data Flow and API Structure
+A typical interaction with the AI Assistant has the following steps:
+1.  The browser POSTs {message, userId, conversationHistory[]} to http://localhost:5001/api/health-tracking/ai-chat.
+2.  Express loads the system prompt, optionally enriches it with persistent memory (chatMemoryService), calls Groq, and returns {response, provider}.
+3.  The browser appends the response to the chat surface and (if the user clicks the speak button) feeds the text to window.speechSynthesis.
+
+A typical exercise upload has the following steps:
+1.  The browser POSTs a multipart upload (video file + exerciseType) to http://localhost:5001/api/exercise/<type>.
+2.  Multer saves the file under backend/uploads/exercises/<type>/exercise-<timestamp>.<ext>.
+3.  Express spawns python <script> --video <path> --show with the matching Python script.
+4.  The Python script processes the video on CPU using MediaPipe Pose and prints the per-frame and final summary lines.
+5.  Express scrapes "Total <type> count: N" or "Total <type> duration: X seconds" with a regex, computes the wellness score and returns JSON to the browser.
+
+4.6 Design Trade-offs
+•  Two web frameworks (Express + FastAPI). Express owns auth, persistence, file uploads and CRUD; FastAPI owns the LangGraph agent. This costs an extra process but isolates the heavy Python dependencies (Transformers, PyTorch, MediaPipe) from the Node web tier.
+•  In-app chat uses Groq directly, not the LangGraph agent. This was chosen because Groq Llama-3.3-70B was the lowest-latency provider for everyday conversational replies on our network and because the LangGraph workflow is heavier than needed for the casual AI Assistant. The full workflow is still available via FastAPI for future feature work.
+•  Offline (uploaded video) exercise analysis instead of live webcam streaming. This avoids the engineering cost of a robust browser→server video pipeline and lets the analysis run on plain CPU.
+•  Hand-curated emotion lexicon alongside the transformer model. The transformer covers seven coarse classes; the lexicon and regex layer add the finer wellness-relevant pseudo-classes (anxiety, hopelessness, loneliness, grief) without requiring a multi-label model.
+•  Bcrypt with cost factor 10 (default) for password storage. Higher cost factors were considered but rejected on shared development hardware to keep signup snappy.
+•  MongoDB (NoSQL) over a relational DB. Each feature owns its own document shape (questionnaire fields, gamification metadata, attachment lists), and Mongoose's flexible schema let us iterate quickly during the prototype phase.
+
+ 
+
+
+Chapter 5
+IMPLEMENTATION AND RESULTS
+
+5.1 Implementation Snapshot
+The repository is organised into three top-level deployable units:
+•  frontend/  — Next.js 13 app (App Router). Runs on port 3000 in development.
+•  backend/   — Express.js 4 API. Runs on port 5001 in development. Spawns Python exercise scripts.
+•  agent/     — FastAPI agent and standalone exercise scripts. The FastAPI app runs on port 8000 (uvicorn) when started.
+•  install_dependencies.py at the repo root automates Python dependency installation, handling MediaPipe's Python-version pin separately.
+
+The full development stack is started with three terminals: cd backend && npm start, cd frontend && npm run dev, cd agent && python main.py.
+
+5.2 Backend Implementation Details
+
+5.2.1 API Orchestration
+Express registers 23 route files in server.js. The most important AI-touching endpoints are POST /api/health-tracking/ai-chat (Groq chat), POST /api/health-tracking/ (questionnaire submission and HealthReport creation), GET /api/health-tracking/history/:userId, the family of exercise upload endpoints under /api/exercise, and the music-therapy and analytics endpoints. Validation, error handling and logging live inside each route file; common errors are caught by the global error middleware in server.js.
+
+5.2.2 Data Persistence Layer
+Persistence is implemented with Mongoose models in backend/models/. The connection helper in server.js attempts the Atlas URI from MONGODB_URI first, falls back to mongodb://localhost:27017/mindguard if Atlas is unreachable, and re-attempts every 5 seconds on disconnect. The HealthReport schema carries indexes on (userId, timestamp) and on the emotion summary fields (average_valence, crisis_count) to keep dashboard queries fast. The Express app also serves backend/uploads/ as a static directory with cross-origin headers so the browser can render attachments and report PDFs from a different origin.
+
+5.2.3 Safety and Context Layer
+The in-app chat (services/groqChat.js) ships with a strict system prompt that tells the model to: behave like a licensed mental-health expert without replacing a doctor, refuse to diagnose or prescribe, prefer evidence-based phrasing ("This may help…", "You can try…") and respond using bullet points. The LangGraph agent (agent/agent/workflow.py) adds a deterministic safety_check node and a regex-based crisis layer in front of the LLM call, and replaces the LLM response with a fixed crisis-resources message when needs_escalation is True. These are software-level guardrails — the project does not claim clinical safety.
+
+5.3 Frontend Implementation Details
+
+Interface Area                                       Implementation
+Landing page                                          frontend/app/landing/* — marketing hero, features, FAQ.
+Auth pages                                            frontend/app/{login,signup,doctor-login,doctor-signup,admin-login}/page.tsx — react-hook-form + zod validation.
+Patient dashboard shell                               frontend/app/patient/layout.tsx — TopNav + SideNav + main content area with bg-gray-100/dark:bg-gray-900.
+AI Assistant                                          frontend/app/patient/ai-assistant/page.tsx + components/patient/ai-chat.tsx — full-viewport glass card, animated avatar, voice in/out, suggested-question chips.
+Health tracking                                       frontend/app/patient/health-tracking/page.tsx + mood-tracker / health-questionnaire / progress-charts / health-insights components.
+Report upload                                         frontend/app/patient/report-upload/page.tsx — uploads PDF reports to /api/health-reports.
+Music therapy                                         frontend/app/patient/music-therapy/page.tsx + components/patient/ai-music-recommendations.tsx.
+Exercise tracking                                     frontend/app/patient/exercise-tracking/page.tsx — uploads video to /api/exercise/<type> and renders the returned count / duration / wellness score.
+Gamification                                          frontend/app/patient/Gamification/page.tsx — streaks, levels and achievements.
+Community                                             frontend/app/patient/community/page.tsx + support-groups component.
+Secure chat                                           frontend/app/patient/secure-chat/page.tsx — WebSocket-paired doctor↔patient chat.
+Doctor area                                           frontend/app/doctor/{dashboard,appointments,patients,consultations,analytics,messages,settings} — patient list, appointment workflow, consultation notes, analytics.
+Admin area                                            frontend/app/admin/{dashboard,users,therapists,ai-analytics,settings} — user/doctor management and AI usage analytics.
+
+The UI uses Tailwind utility classes with a small set of custom utilities defined in app/globals.css (gradient-text, hero-gradient, feature-card, fade-up, voice-orb-spin and a handful of others). The patient layout enables system theme by default through ThemeProvider.
+
+5.4 Operational Endpoint Behavior
+Operation                                       Observed behaviour during development testing
+Signup (POST /api/auth/signup)                  Creates a User document, hashes the password via the pre-save bcrypt hook, returns a 24-hour JWT.
+Login (POST /api/auth/login)                    Looks up by email, compares with bcrypt.compare, returns a 24-hour JWT.
+AI chat (POST /api/health-tracking/ai-chat)    Returns a Groq-generated bullet-formatted reply along with the provider name. Falls back to a templated error string when Groq is unreachable.
+Questionnaire submit (POST /api/health-tracking)Creates a HealthReport, optionally invokes the Gemini analyzer, returns the persisted document id.
+Exercise upload (POST /api/exercise/<type>)    Saves the video, spawns the matching Python script, parses the count / duration from stdout, returns {duration, treasureEarned, wellnessScore}.
+Health check (GET /api/health)                  Returns {status: "ok"}; the FastAPI agent exposes a richer /health that also reports which providers are available.
+Crisis input                                    A message containing "I want to die" (or similar phrases from the keyword set) routes through escalate_with_resources and the response contains the 988 / 741741 / 911 block.
+MongoDB outage                                  When the Atlas SRV record fails to resolve (we observed this during testing), Express keeps serving requests; the disconnection handler retries every 5 seconds; persistence-dependent endpoints return errors during the gap.
+
+5.5 Prototype Results and Evaluation
+This section reports the design targets that were stated for the prototype and the qualitative observations made during manual testing on the development machine. The numbers below are not benchmarks of clinical or production performance; they describe the prototype only.
+
+Metric                            Design target                                      What we observed during manual testing
+AI chat round-trip latency        Interactive feel (typically below 2 s round-trip)  With Groq llama-3.3-70b-versatile, replies for short prompts felt interactive on a residential broadband connection. We did not collect a formal latency distribution.
+Provider fallback                 Switch to backup provider on failure               When the GROQ_API_KEY was deliberately invalidated, the agent's failure path executed and the next configured provider was tried; with all keys removed, the SimpleFallbackLLM templated reply was returned (no crash).
+Pose video processing             Run on CPU on the development laptop               The four standalone scripts processed a 5–15 s clip in roughly the time of the clip on an 8-core CPU laptop without GPU. Frame rate was not pinned to a particular target (the scripts process frames sequentially in the spawned process).
+Repetition counting               Count rises on each completed rep                   On well-framed (side-on) clips the counter advanced once per visually-completed rep. On poorly framed clips (front-on, partial body, low light) the counter under- or over-counted; this is an honest limitation of an off-the-shelf MediaPipe pipeline without exercise-specific training data.
+Crisis routing                    Block reaches the user when triggered              For all crisis-keyword test inputs we tried, the escalate_with_resources block was returned in place of an LLM reply.
+Authentication                    JWT issued and stored                              Signup, login and protected-route access work end-to-end against a fresh Mongo database; tokens persist across reloads via localStorage.
+
+We did NOT measure: (a) accuracy of repetition counting against an annotated ground-truth dataset, (b) F1 of the emotion classifier against a held-out GoEmotions or similar split, (c) concurrent-user load. These should not be inferred from this report.
+
+5.6 Functional Verification Matrix
+ID       What was verified                                                                  Verification artefact in the repo                                  Status
+FO-1     End-to-end chat from the AI Assistant page to Groq via Express returns a reply    frontend/components/patient/ai-chat.tsx → /api/health-tracking/    Implemented & manually verified
+                                                                                            ai-chat → backend/services/groqChat.js
+FO-2     Emotion classifier loads and returns {emotion, confidence, valence, intensity}    agent/agent/emotion_analysis.py (EmotionAnalyzer.analyze)          Implemented (HF model + lexicon fallback)
+FO-3     Emotion influences the LangGraph response and triggers escalation when needed     agent/agent/workflow.py (clinical_response, escalate_with_resources)Implemented & verified with crisis test inputs
+FO-4     Pose estimation runs on uploaded video                                             agent/exercise/standalone/*_Standalone.py + mp_utils.py            Implemented for push-up, squat, bicep curl, plank
+FO-5     Repetition counting / hold-time measurement                                        Same files; output parsed in backend/routes/exercise.js            Implemented (accuracy depends on framing)
+FO-6     Persistent storage of mood, questionnaire, exercise, chat                          backend/models/{HealthData, HealthReport, GameLog, Chat,           Implemented
+                                                                                            ChatMessage, MusicTherapySession, ...}
+FO-7     Role-specific dashboards                                                           frontend/app/{patient,doctor,admin}/**                             Implemented for all three roles
+FO-8     Crisis-aware response handling                                                     agent/agent/workflow.py (safety_check + escalation branch)         Implemented (rule-based)
+NFO-1    Interactive chat latency                                                            Manual smoke test                                                  Acceptable on dev network (no formal measurement)
+NFO-2    Modular, separately-deployable services                                             Three top-level units: frontend/, backend/, agent/                 Achieved
+NFO-3    CPU-only pose pipeline                                                              MediaPipe runs on CPU                                              Achieved
+NFO-4    JWT + bcrypt auth                                                                   backend/server.js + models/User.js + Doctor.js                     Achieved
+NFO-5    Usable by non-technical users                                                       Manual usability checks during development                         Achieved (subjective)
+NFO-7    Fail-safe LLM behaviour                                                             agent/agent/llm_factory.py (SimpleFallbackLLM)                     Achieved
+
+5.7 Observed Issues and Improvement Recommendations
+•  MongoDB Atlas DNS resolution can briefly fail on residential ISPs (we saw repeated querySrv ENOTFOUND errors). The connect helper recovers automatically, but the log noise is large. Recommendation: rate-limit reconnection logs and surface DB status on the /api/health response.
+•  next-pwa logs "GenerateSW has been called multiple times" warnings during development hot-reloads. The warning is cosmetic but loud. Recommendation: disable next-pwa in development or pin its mode to "development".
+•  The exercise pipeline accuracy is sensitive to camera angle, lighting and full-body framing. Recommendation: surface a brief "how to record" guide on the exercise upload page, and add a server-side sanity check (e.g. minimum number of high-confidence pose frames) before computing a wellness score.
+•  In-app AI Assistant currently bypasses the LangGraph workflow (it calls Groq directly through Express). Recommendation: in a follow-up, point the in-app chat at the FastAPI /chat endpoint so that the safety, emotion and gamification nodes also benefit chat traffic.
+•  Crisis-response copy is currently US-centric (988, 741741, 911). Recommendation: include India-specific helplines (e.g. iCall, Vandrevala Foundation, AASRA) and detect locale.
+•  No automated test suite is present. Recommendation: add at minimum a Jest/supertest pass on the auth and exercise routes and a pytest pass on the LangGraph nodes.
+•  Hard-coded user_id stored in a .user_id file by MentalHealthChat._get_or_create_user_id when called outside an HTTP context — fine for the standalone demo, but should be removed in any multi-user deployment.
+
+5.8 Discussion
+The strongest part of the prototype is the way it ties together independently useful AI components into a single user-facing flow without requiring GPU hardware on the user's side. The provider-fallback design noticeably improves resilience — during development we lost access to Groq and to MongoDB Atlas at different points and the application kept serving requests in a degraded but useful state. The weakest part is the absence of formal evaluation: the report deliberately does not claim accuracy numbers for the rep counter or the emotion classifier because we did not collect annotated ground truth. Closing that gap (even with a small in-house annotated dataset) is the single most impactful follow-up.
+
+ 
+
+
+Chapter 6
+CONCLUSION AND FUTURE SCOPE
+
+6.1 Conclusion
+MindGuard is an end-to-end web prototype that brings together a multi-provider conversational AI assistant, a transformer-based text emotion classifier, an offline MediaPipe pose pipeline for five exercises, a questionnaire-driven mental-health report generator, role-separated dashboards for Patient, Doctor and Admin, and a MongoDB-backed history layer — all behind a single Next.js frontend. The implementation is honest about what it is: an academic engineering prototype that demonstrates how off-the-shelf AI components can be composed into a usable wellness application without specialised hardware. The system-level value is the integration: the architecture is modular enough that any one of the LLM, the emotion model or the pose pipeline can be swapped without touching the others.
+
+6.2 Limitations
+•  No clinical validation. The application is not a medical device; nothing here was reviewed by a clinician.
+•  The repetition counter and the emotion classifier were not benchmarked against annotated ground-truth datasets; numerical accuracy claims are deliberately not made.
+•  Exercise analysis is offline (uploaded video), not live webcam streaming.
+•  Crisis-resource phone numbers are hard-coded for the US locale.
+•  No automated test suite or CI pipeline is configured.
+•  No production deployment artefacts: there is no Dockerfile, Vercel configuration, GitHub Actions workflow, render.yaml or Terraform module checked into the repository at the time of submission.
+•  The in-app AI Assistant bypasses the LangGraph safety/emotion workflow and talks to Groq directly through Express.
+•  The voice agent and the Google Meet integration depend on third-party Google Cloud credentials that are not part of the academic submission.
+
+6.3 Future Scope
+•  Route the in-app chat through the FastAPI LangGraph workflow so safety_check and emotional_assessment apply to every conversation.
+•  Build a small in-house annotated dataset for push-up, squat and bicep-curl form, and report repetition-counting accuracy and false-positive / false-negative rates.
+•  Replace the hard-coded US crisis numbers with a locale-aware helpline directory.
+•  Add a real CI pipeline (lint + Jest + pytest) and at least one Dockerfile so the stack is reproducible.
+•  Ship a live (browser webcam) exercise mode using MediaPipe in the browser (the @mediapipe/* packages are already in frontend/package.json).
+•  Offer multi-language support, starting with Hindi.
+•  Add wearable / smartwatch integration for sleep and heart-rate context.
+•  Expand the doctor workflow with a structured note template and exportable consultation summaries.
+
+6.4 Final Remark
+MindGuard establishes a defensible baseline for an AI-assisted mental-wellness web application. The codebase is small, modular and runnable on a developer laptop without specialised hardware. The honest limitations listed in §6.2 are not weaknesses of the idea — they are the natural next steps for a project that started as an undergraduate engineering prototype.
+
+ 
+
+
+REFERENCES
+[1]  J. Hartmann, "Emotion English DistilRoBERTa-base," Hugging Face Model Card, 2022. Available: https://huggingface.co/j-hartmann/emotion-english-distilroberta-base
+[2]  Demszky, D., Movshovitz-Attias, D., Ko, J., Cowen, A., Nemade, G., and Ravi, S., "GoEmotions: A Dataset of Fine-Grained Emotions," in Proc. 58th Annual Meeting of the Association for Computational Linguistics (ACL), 2020.
+[3]  Lugaresi, C. et al., "MediaPipe: A Framework for Building Perception Pipelines," arXiv:1906.08172, 2019. Available: https://arxiv.org/abs/1906.08172
+[4]  Bazarevsky, V., Grishchenko, I., Raveendran, K., Zhu, T., Zhang, F. and Grundmann, M., "BlazePose: On-device Real-time Body Pose Tracking," CVPR Workshop on Computer Vision for Augmented and Virtual Reality, 2020. Available: https://arxiv.org/abs/2006.10204
+[5]  Sanh, V., Debut, L., Chaumond, J. and Wolf, T., "DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter," arXiv:1910.01108, 2019.
+[6]  Liu, Y. et al., "RoBERTa: A Robustly Optimized BERT Pretraining Approach," arXiv:1907.11692, 2019.
+[7]  Firth, J. et al., "The Efficacy of Smartphone-Based Mental Health Interventions for Depressive Symptoms: A Meta-Analysis of Randomized Controlled Trials," World Psychiatry, 2017.
+[8]  Fitzpatrick, K. K., Darcy, A. and Vierhile, M., "Delivering Cognitive Behavior Therapy to Young Adults With Symptoms of Depression and Anxiety Using a Fully Automated Conversational Agent (Woebot): A Randomized Controlled Trial," JMIR Mental Health, 2017.
+[9]  World Health Organization, "World Mental Health Report: Transforming Mental Health for All," 2022. Available: https://www.who.int/publications/i/item/9789240049338
+[10] Hugging Face Inc., "Transformers Documentation." Available: https://huggingface.co/docs/transformers (accessed 2026).
+[11] LangChain AI, "LangChain Python Documentation." Available: https://python.langchain.com (accessed 2026).
+[12] LangChain AI, "LangGraph Documentation." Available: https://langchain-ai.github.io/langgraph (accessed 2026).
+[13] Google Inc., "MediaPipe Solutions Documentation." Available: https://developers.google.com/mediapipe (accessed 2026).
+[14] OpenCV Team, "OpenCV-Python Documentation." Available: https://docs.opencv.org (accessed 2026).
+[15] Tiangolo, S., "FastAPI Documentation." Available: https://fastapi.tiangolo.com (accessed 2026).
+[16] Vercel Inc., "Next.js 13 App Router Documentation." Available: https://nextjs.org/docs (accessed 2026).
+[17] MongoDB Inc., "Mongoose ODM Documentation." Available: https://mongoosejs.com/docs (accessed 2026).
+[18] Groq Inc., "Groq Cloud API Reference." Available: https://console.groq.com/docs (accessed 2026).
+[19] Google Inc., "Google AI for Developers — Gemini API." Available: https://ai.google.dev (accessed 2026).
+[20] OWASP Foundation, "OWASP Top 10 — 2021." Available: https://owasp.org/Top10 (accessed 2026).
+
+ 
+
+
+LIST OF PUBLICATIONS
+No publication has been declared for this project at the time of report submission.

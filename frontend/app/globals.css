@@ -1,0 +1,412 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --foreground-rgb: 0, 0, 0;
+  --background-start-rgb: 214, 219, 220;
+  --background-end-rgb: 255, 255, 255;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --foreground-rgb: 255, 255, 255;
+    --background-start-rgb: 0, 0, 0;
+    --background-end-rgb: 0, 0, 0;
+  }
+}
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 0%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 0%;
+    --primary: 162 78% 45%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 162 78% 35%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 45%;
+    --accent: 162 78% 55%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 90%;
+    --input: 0 0% 90%;
+    --ring: 162 78% 45%;
+    --chart-1: 162 78% 45%;
+    --chart-2: 162 78% 35%;
+    --chart-3: 162 78% 55%;
+    --chart-4: 162 78% 65%;
+    --chart-5: 162 78% 75%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 0 0% 0%;
+    --foreground: 0 0% 100%;
+    --card: 0 0% 7%;
+    --card-foreground: 0 0% 100%;
+    --popover: 0 0% 7%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 162 78% 45%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 162 78% 35%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 65%;
+    --accent: 162 78% 55%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 62% 30%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 15%;
+    --input: 0 0% 15%;
+    --ring: 162 78% 45%;
+    --chart-1: 162 78% 45%;
+    --chart-2: 162 78% 35%;
+    --chart-3: 162 78% 55%;
+    --chart-4: 162 78% 65%;
+    --chart-5: 162 78% 75%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+.font-poppins {
+  font-family: var(--font-poppins);
+}
+
+.font-inter {
+  font-family: var(--font-inter);
+}
+
+.gradient-text {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary;
+}
+
+.hero-gradient {
+  background: radial-gradient(circle at 50% 50%, 
+    hsl(var(--primary) / 0.15), 
+    hsl(var(--secondary) / 0.15), 
+    transparent 70%);
+}
+
+.feature-card {
+  @apply relative overflow-hidden rounded-xl border border-border bg-card p-6 shadow-sm transition-all duration-300 hover:shadow-md hover:scale-[1.02] hover:border-primary/20;
+}
+
+.feature-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(90deg, 
+    hsl(var(--primary)), 
+    hsl(var(--secondary)));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease;
+}
+
+.feature-card:hover::before {
+  transform: scaleX(1);
+}
+
+.floating {
+  animation: floating 3s ease-in-out infinite;
+}
+
+.floating-delay-1 {
+  animation-delay: 0.5s;
+}
+
+.floating-delay-2 {
+  animation-delay: 1s;
+}
+
+@keyframes floating {
+  0% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
+}
+
+.fade-in {
+  opacity: 0;
+  transform: translateY(20px);
+  animation: fadeIn 0.8s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.staggered-fade-in > * {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.staggered-fade-in > *:nth-child(1) {
+  animation: fadeIn 0.8s ease-out 0.1s forwards;
+}
+
+.staggered-fade-in > *:nth-child(2) {
+  animation: fadeIn 0.8s ease-out 0.2s forwards;
+}
+
+.staggered-fade-in > *:nth-child(3) {
+  animation: fadeIn 0.8s ease-out 0.3s forwards;
+}
+
+.staggered-fade-in > *:nth-child(4) {
+  animation: fadeIn 0.8s ease-out 0.4s forwards;
+}
+
+/* New animations and effects */
+.hover-lift {
+  @apply transition-transform duration-300 hover:-translate-y-1;
+}
+
+.glow-effect {
+  @apply relative;
+}
+
+.glow-effect::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  background: linear-gradient(45deg, 
+    hsl(var(--primary)), 
+    hsl(var(--secondary)));
+  border-radius: inherit;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.glow-effect:hover::after {
+  opacity: 0.5;
+}
+
+.gradient-border {
+  @apply relative;
+}
+
+.gradient-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  background: linear-gradient(45deg, 
+    hsl(var(--primary)), 
+    hsl(var(--secondary)));
+  border-radius: inherit;
+  z-index: -1;
+  opacity: 0.5;
+}
+
+.pulse-ring {
+  @apply relative;
+}
+
+.pulse-ring::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid hsl(var(--primary));
+  border-radius: inherit;
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.05);
+  }
+}
+
+/* New professional effects */
+.slide-in {
+  opacity: 0;
+  transform: translateX(-20px);
+  animation: slideIn 0.6s ease-out forwards;
+}
+
+@keyframes slideIn {
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.fade-up {
+  opacity: 0;
+  transform: translateY(20px);
+  animation: fadeUp 0.6s ease-out forwards;
+}
+
+@keyframes fadeUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.highlight-text {
+  @apply relative inline-block;
+}
+
+.highlight-text::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 30%;
+  background-color: hsl(var(--primary) / 0.2);
+  z-index: -1;
+  transform: skewX(-15deg);
+  transition: height 0.3s ease;
+}
+
+.highlight-text:hover::after {
+  height: 40%;
+}
+
+.card-hover {
+  @apply transition-all duration-300;
+}
+
+.card-hover:hover {
+  @apply shadow-lg border-primary/30;
+  transform: translateY(-5px);
+}
+
+.button-glow {
+  @apply relative overflow-hidden;
+}
+
+.button-glow::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, hsl(var(--primary) / 0.3), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.button-glow:hover::before {
+  opacity: 1;
+}
+
+.blob {
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.4;
+  position: absolute;
+  z-index: -1;
+}
+
+/* ===========================================================
+   Immersive Voice Call animations
+   =========================================================== */
+
+/* Slow conic-gradient sweep used as the animated halo behind the
+   avatar.  Combined with a mask, it creates a subtle rotating glow. */
+@keyframes voice-orb-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes voice-orb-spin-reverse {
+  from { transform: rotate(360deg); }
+  to   { transform: rotate(0deg); }
+}
+
+/* Soft breathing pulse used while the agent is "talking" or
+   "listening" to give the orb a sense of life. */
+@keyframes voice-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+/* Per-particle orbiting motion.  Each particle is rotated to a
+   different starting angle with an inline `--angle` custom property,
+   then this animation continuously revolves it around the avatar. */
+@keyframes voice-particle-orbit {
+  from {
+    transform: rotate(var(--angle, 0deg)) translateX(var(--radius, 130px)) rotate(calc(var(--angle, 0deg) * -1));
+  }
+  to {
+    transform: rotate(calc(var(--angle, 0deg) + 360deg)) translateX(var(--radius, 130px)) rotate(calc((var(--angle, 0deg) + 360deg) * -1));
+  }
+}
+
+/* Subtle twinkle on the dots so the cloud feels alive even when
+   things are quiet. */
+@keyframes voice-particle-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50%      { opacity: 1;    transform: scale(1.4); }
+}
+
+/* Equalizer bars used next to the call status text. */
+@keyframes voice-eq-bar {
+  0%, 100% { transform: scaleY(0.35); }
+  50%      { transform: scaleY(1);    }
+}
+
+.voice-eq-bar {
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  margin: 0 1.5px;
+  background: hsl(var(--primary));
+  border-radius: 2px;
+  transform-origin: center;
+  animation: voice-eq-bar 0.9s ease-in-out infinite;
+}
+
+.voice-eq-bar:nth-child(2) { animation-delay: 0.12s; }
+.voice-eq-bar:nth-child(3) { animation-delay: 0.24s; }
+.voice-eq-bar:nth-child(4) { animation-delay: 0.36s; }
+
+/* Background ambient glow inside the immersive panel. */
+.voice-ambient-bg {
+  background:
+    radial-gradient(circle at 30% 20%, hsl(var(--primary) / 0.18), transparent 55%),
+    radial-gradient(circle at 75% 80%, hsl(var(--accent) / 0.15), transparent 60%),
+    linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--muted)) 100%);
+}

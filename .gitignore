@@ -1,0 +1,54 @@
+node_modules
+.cursor
+
+# Environment Variables
+.env
+.env.local
+.env.development
+.env.production
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.sample
+
+# Next.js
+.next/
+out/
+build/
+dist/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Temporary files
+*.tmp
+temp/
+uploads/
+**/.user_id
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+venv/
+env/
+
+# Project runtime data
+agent/user_data/
+
+
